@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SubTrack — Controle Inteligente de Assinaturas</title>
+  <meta name="description" content="Painel inteligente para gerenciar assinaturas, gastos recorrentes, renovações próximas e orçamento mensal." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+            <line x1="2" y1="10" x2="22" y2="10"></line>
+            <line x1="6" y1="15" x2="10" y2="15"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>SubTrack</h1>
+          <p class="brand-subtitle">Controle inteligente de assinaturas &amp; gastos recorrentes</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-export-csv" class="btn btn-ghost" title="Exportar lista em CSV">
+          <span>Exportar CSV</span>
+        </button>
+        <button id="btn-export-json" class="btn btn-ghost" title="Fazer backup em JSON">
+          <span>Backup JSON</span>
+        </button>
+        <label class="btn btn-ghost file-btn" title="Importar backup JSON">
+          <span>Importar</span>
+          <input type="file" id="input-import-json" accept=".json" hidden />
+        </label>
+        <button id="btn-theme" class="btn btn-icon" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+          <span id="theme-icon">☀️</span>
+        </button>
+        <button id="btn-add-sub" class="btn btn-primary">
+          <span>+ Nova Assinatura</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- KPI Summary Cards -->
+      <section class="kpi-grid" aria-label="Resumo financeiro">
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Gasto Mensal Estimado</span>
+            <span class="kpi-badge badge-indigo">Ativas</span>
+          </div>
+          <div class="kpi-value" id="kpi-monthly">R$ 0,00</div>
+          <div class="kpi-meta" id="kpi-active-count">0 assinaturas ativas</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Projeção Anual</span>
+            <span class="kpi-badge badge-emerald">12 meses</span>
+          </div>
+          <div class="kpi-value" id="kpi-yearly">R$ 0,00</div>
+          <div class="kpi-meta" id="kpi-daily">~ R$ 0,00 por dia</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Próxima Renovação</span>
+            <span class="kpi-badge badge-amber" id="kpi-next-badge">Em breve</span>
+          </div>
+          <div class="kpi-value kpi-value-sm" id="kpi-next-name">—</div>
+          <div class="kpi-meta" id="kpi-next-detail">Nenhuma cobrança agendada</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Meta de Orçamento</span>
+            <button id="btn-edit-budget" class="link-btn">Editar meta</button>
+          </div>
+          <div class="kpi-value kpi-value-sm" id="kpi-budget-status">0% usado</div>
+          <div class="progress-track" aria-label="Uso do orçamento mensal">
+            <div class="progress-fill" id="budget-progress-bar" style="width: 0%"></div>
+          </div>
+          <div class="kpi-meta" id="kpi-budget-detail">Limite: R$ 250,00 / mês</div>
+        </article>
+      </section>
+
+      <!-- Charts & Upcoming Renewals -->
+      <section class="analytics-grid">
+        <article class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2>Distribuição por Categoria</h2>
+              <p class="card-subtitle">Custo mensal normalizado (somente ativas)</p>
+            </div>
+          </div>
+          <div class="donut-layout">
+            <div id="category-donut" class="donut-container"></div>
+            <ul id="category-legend" class="legend-list"></ul>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2>Projeção dos Próximos 6 Meses</h2>
+              <p class="card-subtitle">Estimativa de cobranças previstas por mês</p>
+            </div>
+          </div>
+          <div id="projection-chart" class="bar-chart-container"></div>
+        </article>
+      </section>
+
+      <!-- Filters & Subscription List -->
+      <section class="card list-card">
+        <div class="list-toolbar">
+          <div class="list-title-group">
+            <h2>Suas Assinaturas</h2>
+            <span class="pill-count" id="list-count">0</span>
+          </div>
+
+          <div class="filters-bar">
+            <input
+              type="search"
+              id="filter-search"
+              class="input input-search"
+              placeholder="Buscar assinatura ou nota..."
+              aria-label="Buscar assinatura"
+            />
+            <select id="filter-category" class="input" aria-label="Filtrar por categoria">
+              <option value="all">Todas as categorias</option>
+              <option value="Streaming">Streaming</option>
+              <option value="Software & IA">Software &amp; IA</option>
+              <option value="Música">Música</option>
+              <option value="Jogos">Jogos</option>
+              <option value="Nuvem & Infra">Nuvem &amp; Infra</option>
+              <option value="Saúde & Lazer">Saúde &amp; Lazer</option>
+              <option value="Educação">Educação</option>
+              <option value="Outros">Outros</option>
+            </select>
+            <select id="filter-status" class="input" aria-label="Filtrar por status">
+              <option value="all">Todos os status</option>
+              <option value="active">Ativas</option>
+              <option value="paused">Pausadas</option>
+            </select>
+            <select id="filter-sort" class="input" aria-label="Ordenar por">
+              <option value="nextDate">Próxima cobrança</option>
+              <option value="priceDesc">Maior valor mensal</option>
+              <option value="priceAsc">Menor valor mensal</option>
+              <option value="nameAsc">Nome (A–Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="subscriptions-list" class="sub-list"></div>
+
+        <div id="empty-state" class="empty-state hidden">
+          <div class="empty-icon">💳</div>
+          <h3>Nenhuma assinatura encontrada</h3>
+          <p>Adicione sua primeira assinatura ou carregue dados de exemplo para testar o painel.</p>
+          <div class="empty-actions">
+            <button id="btn-empty-add" class="btn btn-primary">+ Adicionar assinatura</button>
+            <button id="btn-load-demo" class="btn btn-ghost">Carregar dados de exemplo</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>
+        <strong>SubTrack</strong> · Protótipo open-source por
+        <a href="https://github.com/tepttk-hub" target="_blank" rel="noopener noreferrer">Peterson Lucas</a>
+        · Dados salvos localmente no navegador (LocalStorage)
+      </p>
+      <button id="btn-reset-demo" class="link-btn">Restaurar dados de exemplo</button>
+    </footer>
+  </div>
+
+  <!-- Add / Edit Subscription Modal -->
+  <div id="modal-sub" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-sub-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-sub-title">Nova Assinatura</h2>
+        <button class="btn-close" data-close-modal="modal-sub" aria-label="Fechar">&times;</button>
+      </div>
+
+      <div id="quick-presets-wrapper" class="presets-section">
+        <span class="presets-label">Atalhos rápidos:</span>
+        <div id="quick-presets" class="presets-chips"></div>
+      </div>
+
+      <form id="form-sub" class="modal-form">
+        <input type="hidden" id="sub-id" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sub-name">Nome do serviço *</label>
+            <input type="text" id="sub-name" class="input" placeholder="Ex: Spotify, Netflix, ChatGPT..." required />
+          </div>
+          <div class="form-group">
+            <label for="sub-category">Categoria *</label>
+            <select id="sub-category" class="input" required>
+              <option value="Streaming">Streaming</option>
+              <option value="Software & IA">Software &amp; IA</option>
+              <option value="Música">Música</option>
+              <option value="Jogos">Jogos</option>
+              <option value="Nuvem & Infra">Nuvem &amp; Infra</option>
+              <option value="Saúde & Lazer">Saúde &amp; Lazer</option>
+              <option value="Educação">Educação</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sub-price">Valor (R$) *</label>
+            <input type="number" id="sub-price" class="input" step="0.01" min="0.01" placeholder="39.90" required />
+          </div>
+          <div class="form-group">
+            <label for="sub-cycle">Ciclo de cobrança *</label>
+            <select id="sub-cycle" class="input" required>
+              <option value="monthly">Mensal</option>
+              <option value="quarterly">Trimestral (3 meses)</option>
+              <option value="yearly">Anual (12 meses)</option>
+              <option value="weekly">Semanal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sub-next-date">Próxima cobrança *</label>
+            <input type="date" id="sub-next-date" class="input" required />
+          </div>
+          <div class="form-group">
+            <label for="sub-status">Status</label>
+            <select id="sub-status" class="input">
+              <option value="active">Ativa</option>
+              <option value="paused">Pausada</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="sub-notes">Observações (opcional)</label>
+          <input type="text" id="sub-notes" class="input" placeholder="Ex: Plano família, cartão final 4821..." />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-sub">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-sub">Salvar Assinatura</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Budget Modal -->
+  <div id="modal-budget" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-budget-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2 id="modal-budget-title">Definir Meta Mensal</h2>
+        <button class="btn-close" data-close-modal="modal-budget" aria-label="Fechar">&times;</button>
+      </div>
+      <form id="form-budget" class="modal-form">
+        <div class="form-group">
+          <label for="budget-limit">Limite mensal de assinaturas (R$)</label>
+          <input type="number" id="budget-limit" class="input" step="1" min="1" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-budget">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Meta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script defer src="js/store.js"></script>
+  <script defer src="js/analytics.js"></script>
+  <script defer src="js/charts.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
